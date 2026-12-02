@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "429449158265",
+    "project_id": "paytrack-9b541",
+    "storage_bucket": "paytrack-9b541.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:429449158265:android:705f681415252133717ea8",
+        "android_client_info": {
+          "package_name": "com.mtm4681.paytrack"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD-ERX4qTtx1w_tXCbZbFW-c6iGr5Sxmms"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:429449158265:android:48a6bd0af96e2d40717ea8",
+        "android_client_info": {
+          "package_name": "com.yildiz.paytrack"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD-ERX4qTtx1w_tXCbZbFW-c6iGr5Sxmms"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
