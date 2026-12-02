@@ -1,0 +1,82 @@
+[
+        {
+                "id": "netflix",
+                "name": "Netflix",
+                "category": "Entertainment",
+                "defaultPrice": 149.99,
+                "currency": "TRY",
+                "billingCycle": "Monthly"
+        },
+        {
+                "id": "spotify",
+                "name": "Spotify",
+                "category": "Music",
+                "defaultPrice": 59.99,
+                "currency": "TRY",
+                "billingCycle": "Monthly"
+        },
+        {
+                "id": "youtube",
+                "name": "YouTube Premium",
+                "category": "Entertainment",
+                "defaultPrice": 79.99,
+                "currency": "TRY",
+                "billingCycle": "Monthly"
+        },
+        {
+                "id": "disney",
+                "name": "Disney+",
+                "category": "Entertainment",
+                "defaultPrice": 134.99,
+                "currency": "TRY",
+                "billingCycle": "Monthly"
+        },
+        {
+                "id": "amazon",
+                "name": "Amazon Prime",
+                "category": "Shopping",
+                "defaultPrice": 39.00,
+                "currency": "TRY",
+                "billingCycle": "Monthly"
+        },
+        {
+                "id": "icloud",
+                "name": "iCloud+ (200GB)",
+                "category": "Cloud",
+                "defaultPrice": 79.99,
+                "currency": "TRY",
+                "billingCycle": "Monthly"
+        },
+        {
+                "id": "chatgpt",
+                "name": "ChatGPT Plus",
+                "category": "Productivity",
+                "defaultPrice": 20.00,
+                "currency": "USD",
+                "billingCycle": "Monthly"
+        },
+        {
+                "id": "xbox",
+                "name": "Xbox Game Pass",
+                "category": "Gaming",
+                "defaultPrice": 209.00,
+                "currency": "TRY",
+                "billingCycle": "Monthly"
+        },
+        {
+                "id": "adobe",
+                "name": "Adobe Creative Cloud",
+                "category": "Productivity",
+                "defaultPrice": 54.99,
+                "currency": "USD",
+                "billingCycle": "Monthly"
+        },
+        {
+                "id": "exxen",
+                "name": "Exxen",
+                "category": "Entertainment",
+                "defaultPrice": 160.90,
+                "currency": "TRY",
+                "billingCycle": "Monthly"
+        }
+]
