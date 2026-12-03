@@ -142,6 +142,11 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   String _mapAuthError(FirebaseAuthException e) {
+    final raw = e.message?.trim() ?? '';
+    if (raw.contains('CONFIGURATION_NOT_FOUND')) {
+      return 'Email/Password sign-in is not enabled in Firebase Console.';
+    }
+
     switch (e.code) {
       case 'invalid-email':
         return 'Please enter a valid email address.';
@@ -150,6 +155,7 @@ class FirebaseAuthRepository implements AuthRepository {
       case 'user-not-found':
       case 'wrong-password':
       case 'invalid-credential':
+      case 'invalid-login-credentials':
         return 'Incorrect email or password.';
       case 'email-already-in-use':
         return 'An account already exists with this email.';
@@ -161,8 +167,19 @@ class FirebaseAuthRepository implements AuthRepository {
         return 'Too many attempts. Please try again later.';
       case 'network-request-failed':
         return 'Network error. Check your internet connection.';
+      case 'channel-error':
+        return 'Please fill in all fields and try again.';
+      case 'internal-error':
+      case 'unknown':
+        if (raw.isEmpty || raw.toLowerCase() == 'error') {
+          return 'Auth error (${e.code}). Check that Email/Password is enabled in Firebase Console and device has internet.';
+        }
+        return '$raw (${e.code})';
       default:
-        return e.message ?? 'Authentication failed. Please try again.';
+        if (raw.isEmpty || raw.toLowerCase() == 'error') {
+          return 'Authentication failed (${e.code}). Please try again.';
+        }
+        return raw;
     }
   }
 }
