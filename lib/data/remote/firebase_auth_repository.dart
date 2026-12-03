@@ -1,0 +1,168 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../models/app_user.dart';
+import '../repositories/auth_repository.dart';
+
+class FirebaseAuthRepository implements AuthRepository {
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
+
+  FirebaseAuthRepository({
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+  })  : _auth = auth ?? FirebaseAuth.instance,
+        _firestore = firestore ?? FirebaseFirestore.instance;
+
+  @override
+  AppUser? get currentUser {
+    final user = _auth.currentUser;
+    if (user == null) return null;
+    return _mapFirebaseUser(user);
+  }
+
+  @override
+  Stream<AppUser?> authStateChanges() {
+    return _auth.authStateChanges().asyncMap((user) async {
+      if (user == null) return null;
+      return _loadOrBuildUser(user);
+    });
+  }
+
+  @override
+  Future<AppUser> signIn(String email, String password) async {
+    final normalizedEmail = email.trim();
+    try {
+      final credential = await _auth.signInWithEmailAndPassword(
+        email: normalizedEmail,
+        password: password,
+      );
+      final user = credential.user;
+      if (user == null) {
+        throw const AuthException('Sign in failed. Please try again.');
+      }
+      final appUser = await _loadOrBuildUser(user);
+      await _syncUserDocument(appUser);
+      return appUser;
+    } on FirebaseAuthException catch (e) {
+      throw AuthException(_mapAuthError(e), code: e.code);
+    } on AuthException {
+      rethrow;
+    } catch (_) {
+      throw const AuthException('Unable to sign in. Please try again.');
+    }
+  }
+
+  @override
+  Future<AppUser> register(
+    String email,
+    String password, {
+    String? displayName,
+  }) async {
+    final normalizedEmail = email.trim();
+    final trimmedName = displayName?.trim() ?? '';
+    final resolvedName = trimmedName.isNotEmpty
+        ? trimmedName
+        : _defaultNameFromEmail(normalizedEmail);
+
+    try {
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: normalizedEmail,
+        password: password,
+      );
+      final user = credential.user;
+      if (user == null) {
+        throw const AuthException('Registration failed. Please try again.');
+      }
+
+      await user.updateDisplayName(resolvedName);
+      final appUser = AppUser(
+        uid: user.uid,
+        email: user.email ?? normalizedEmail,
+        displayName: resolvedName,
+      );
+      await _syncUserDocument(appUser);
+      return appUser;
+    } on FirebaseAuthException catch (e) {
+      throw AuthException(_mapAuthError(e), code: e.code);
+    } on AuthException {
+      rethrow;
+    } catch (_) {
+      throw const AuthException('Unable to create account. Please try again.');
+    }
+  }
+
+  @override
+  Future<void> signOut() async {
+    try {
+      await _auth.signOut();
+    } catch (_) {
+      throw const AuthException('Unable to sign out. Please try again.');
+    }
+  }
+
+  Future<AppUser> _loadOrBuildUser(User user) async {
+    final fallback = _mapFirebaseUser(user);
+    try {
+      final doc = await _firestore.collection('users').doc(user.uid).get();
+      if (doc.exists && doc.data() != null) {
+        return AppUser.fromMap(doc.data()!, uid: user.uid);
+      }
+    } catch (_) {
+      // Offline veya Firestore gecikmesinde auth oturumu yine de devam etsin.
+    }
+    return fallback;
+  }
+
+  Future<void> _syncUserDocument(AppUser user) async {
+    try {
+      await _firestore.collection('users').doc(user.uid).set({
+        'email': user.email,
+        'displayName': user.displayName,
+      }, SetOptions(merge: true));
+    } catch (_) {
+      // Firestore yazimi gecikse bile giris akisi bloklanmasin.
+    }
+  }
+
+  AppUser _mapFirebaseUser(User user) {
+    final email = user.email ?? '';
+    final name = user.displayName?.trim() ?? '';
+    return AppUser(
+      uid: user.uid,
+      email: email,
+      displayName: name.isNotEmpty ? name : _defaultNameFromEmail(email),
+    );
+  }
+
+  String _defaultNameFromEmail(String email) {
+    final atIndex = email.indexOf('@');
+    if (atIndex > 0) return email.substring(0, atIndex);
+    return 'User';
+  }
+
+  String _mapAuthError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'invalid-email':
+        return 'Please enter a valid email address.';
+      case 'user-disabled':
+        return 'This account has been disabled.';
+      case 'user-not-found':
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Incorrect email or password.';
+      case 'email-already-in-use':
+        return 'An account already exists with this email.';
+      case 'weak-password':
+        return 'Password is too weak. Use at least 6 characters.';
+      case 'operation-not-allowed':
+        return 'Email/password sign-in is not enabled in Firebase.';
+      case 'too-many-requests':
+        return 'Too many attempts. Please try again later.';
+      case 'network-request-failed':
+        return 'Network error. Check your internet connection.';
+      default:
+        return e.message ?? 'Authentication failed. Please try again.';
+    }
+  }
+}
