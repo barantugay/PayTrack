@@ -190,7 +190,20 @@ class _MemberCard extends ConsumerWidget {
     final isPaid = record.status == PayStatus.paid;
     final isBusy = ref.watch(groupViewModelProvider).isLoading;
 
-    return PayTrackCard(
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, (1 - value) * 8),
+            child: child,
+          ),
+        );
+      },
+      child: PayTrackCard(
       child: Column(
         children: [
           Row(
@@ -277,6 +290,7 @@ class _MemberCard extends ConsumerWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }

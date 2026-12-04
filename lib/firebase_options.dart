@@ -17,29 +17,17 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      throw UnsupportedError(
-        'DefaultFirebaseOptions have not been configured for web - '
-        'you can reconfigure this by running the FlutterFire CLI again.',
-      );
+      return web;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for ios - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return ios;
       case TargetPlatform.macOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for macos - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return macos;
       case TargetPlatform.windows:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for windows - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return windows;
       case TargetPlatform.linux:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for linux - '
@@ -58,5 +46,41 @@ class DefaultFirebaseOptions {
     messagingSenderId: '429449158265',
     projectId: 'paytrack-9b541',
     storageBucket: 'paytrack-9b541.firebasestorage.app',
+  );
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyBnq_-J1NXv3tdiR_iq4rD1cfoL0HfoGV8',
+    appId: '1:429449158265:web:f71784a05d9849cd717ea8',
+    messagingSenderId: '429449158265',
+    projectId: 'paytrack-9b541',
+    authDomain: 'paytrack-9b541.firebaseapp.com',
+    storageBucket: 'paytrack-9b541.firebasestorage.app',
+    measurementId: 'G-BL1X0F4NL1',
+  );
+  static const FirebaseOptions macos = FirebaseOptions(
+    apiKey: 'AIzaSyCy3nkXTFdOywTkU-NTMHDLEoT9eLhvn7o',
+    appId: '1:429449158265:ios:a4526a256599e219717ea8',
+    messagingSenderId: '429449158265',
+    projectId: 'paytrack-9b541',
+    storageBucket: 'paytrack-9b541.firebasestorage.app',
+    iosBundleId: 'com.example.paytrack',
+  );
+
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyCy3nkXTFdOywTkU-NTMHDLEoT9eLhvn7o',
+    appId: '1:429449158265:ios:a4526a256599e219717ea8',
+    messagingSenderId: '429449158265',
+    projectId: 'paytrack-9b541',
+    storageBucket: 'paytrack-9b541.firebasestorage.app',
+    iosBundleId: 'com.example.paytrack',
+  );
+
+  static const FirebaseOptions windows = FirebaseOptions(
+    apiKey: 'AIzaSyBnq_-J1NXv3tdiR_iq4rD1cfoL0HfoGV8',
+    appId: '1:429449158265:web:7968a265bd2b9ebd717ea8',
+    messagingSenderId: '429449158265',
+    projectId: 'paytrack-9b541',
+    authDomain: 'paytrack-9b541.firebaseapp.com',
+    storageBucket: 'paytrack-9b541.firebasestorage.app',
+    measurementId: 'G-HLKC4ZS3SG',
   );
 }

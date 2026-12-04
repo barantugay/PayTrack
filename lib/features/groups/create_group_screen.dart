@@ -180,7 +180,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                     createError,
                     style: const TextStyle(
                       color: AppColors.error,
-                      fontSize: 13,
+                      fontSize: 14,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
