@@ -168,9 +168,7 @@ class SyncedGroupRepository implements GroupRepository {
     }
 
     if (!await network.isOnline()) {
-      throw const GroupException(
-        'Offline: user is not in local cache yet.',
-      );
+      return null;
     }
     try {
       final uid = await remote.findUserIdByEmail(normalized);
