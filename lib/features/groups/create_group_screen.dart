@@ -47,18 +47,19 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
     }
 
     setState(() => _isChecking = true);
-    final exists =
-        await ref.read(groupViewModelProvider.notifier).userExists(email);
+    final error = await ref
+        .read(groupViewModelProvider.notifier)
+        .checkMemberEmail(email);
     if (!mounted) return;
 
     setState(() {
       _isChecking = false;
-      if (exists) {
+      if (error == null) {
         _emails.add(email);
         _emailController.clear();
         _emailError = null;
       } else {
-        _emailError = 'User not found.';
+        _emailError = error;
       }
     });
   }

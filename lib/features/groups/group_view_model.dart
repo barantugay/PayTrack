@@ -5,8 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/group.dart';
 import '../../data/models/payment_record.dart';
 import '../../data/models/subscription.dart';
+import '../../data/remote/remote_sync_gateway.dart';
 import '../../data/remote/reminder_notification_service.dart';
+import '../../data/remote/sync_local_store.dart';
+import '../../data/remote/sync_service.dart';
+import '../../data/remote/synced_group_repository.dart';
 import '../../data/repositories/group_repository.dart';
+import '../../data/repositories/share_calculator.dart';
 import '../auth/auth_providers.dart';
 
 final currentUserIdProvider = Provider<String>((ref) {
@@ -14,18 +19,73 @@ final currentUserIdProvider = Provider<String>((ref) {
   return uid ?? 'local-user';
 });
 
+final currentUserNameProvider = Provider<String>((ref) {
+  final name = ref.watch(
+    authStateProvider.select((auth) => auth.value?.displayName),
+  );
+  return (name != null && name.isNotEmpty) ? name : 'You';
+});
+
 final paymentPeriodProvider = Provider<String>((ref) {
-  return FakeGroupRepository.seedPeriod;
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == 'local-user') {
+    return FakeGroupRepository.seedPeriod;
+  }
+  return formatYearMonth(DateTime.now());
 });
 
 final notificationServiceProvider = Provider<NotificationService>((ref) {
   return FlutterLocalNotificationService();
 });
 
+final syncLocalStoreProvider = Provider<SyncLocalStore>((ref) {
+  final store = InMemorySyncLocalStore();
+  ref.onDispose(store.dispose);
+  return store;
+});
+
+final networkStatusProvider = Provider<NetworkStatusProvider>((ref) {
+  return ConnectivityPlusNetworkStatus();
+});
+
+final remoteSyncGatewayProvider = Provider<RemoteSyncGateway>((ref) {
+  return FirestoreSyncGateway();
+});
+
+final syncServiceProvider = Provider<SyncService>((ref) {
+  final service = SyncService(
+    local: ref.watch(syncLocalStoreProvider),
+    remote: ref.watch(remoteSyncGatewayProvider),
+    network: ref.watch(networkStatusProvider),
+  );
+  ref.onDispose(service.dispose);
+  return service;
+});
+
 final groupRepositoryProvider = Provider<GroupRepository>((ref) {
-  return FakeGroupRepository(
-    currentUserId: ref.watch(currentUserIdProvider),
-    notificationService: ref.watch(notificationServiceProvider),
+  final userId = ref.watch(currentUserIdProvider);
+  final userName = ref.watch(currentUserNameProvider);
+  final notificationService = ref.watch(notificationServiceProvider);
+
+  if (userId == 'local-user') {
+    return FakeGroupRepository(
+      currentUserId: userId,
+      currentUserName: userName,
+      notificationService: notificationService,
+    );
+  }
+
+  final syncService = ref.watch(syncServiceProvider);
+  syncService.startForUser(userId);
+
+  return SyncedGroupRepository(
+    currentUserId: userId,
+    currentUserName: userName,
+    local: ref.watch(syncLocalStoreProvider),
+    remote: ref.watch(remoteSyncGatewayProvider),
+    syncService: syncService,
+    network: ref.watch(networkStatusProvider),
+    notificationService: notificationService,
   );
 });
 
@@ -144,10 +204,16 @@ class GroupViewModel extends AsyncNotifier<void> {
     }
   }
 
-  Future<bool> userExists(String email) async {
-    final uid =
-        await ref.read(groupRepositoryProvider).findUserIdByEmail(email);
-    return uid != null;
+  Future<String?> checkMemberEmail(String email) async {
+    try {
+      final uid =
+          await ref.read(groupRepositoryProvider).findUserIdByEmail(email);
+      return uid != null ? null : 'User not found.';
+    } on GroupException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not verify email.';
+    }
   }
 
   void clearError() {
