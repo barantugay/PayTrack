@@ -118,7 +118,7 @@ class FirebaseAuthRepository implements AuthRepository {
   Future<void> _syncUserDocument(AppUser user, {bool required = false}) async {
     try {
       await _firestore.collection('users').doc(user.uid).set({
-        'email': user.email,
+        'email': user.email.trim().toLowerCase(),
         'displayName': user.displayName,
       }, SetOptions(merge: true));
     } catch (e) {
