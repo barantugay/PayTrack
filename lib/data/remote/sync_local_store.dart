@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../models/app_user.dart';
 import '../models/group.dart';
 import '../models/payment_record.dart';
 import '../models/pending_change.dart';
@@ -22,6 +23,8 @@ abstract class SyncLocalStore {
   Future<List<PendingChange>> getPendingChanges();
   Future<void> removePendingChange(String changeId);
 
+  Future<void> cacheUserProfiles(List<AppUser> users);
+  Future<String?> findCachedUserIdByEmail(String email);
   Future<void> cacheUserNames(Map<String, String> names);
   Future<Map<String, String>> getCachedUserNames(List<String> userIds);
 
@@ -36,6 +39,7 @@ class InMemorySyncLocalStore implements SyncLocalStore {
   final Map<String, PaymentRecord> _payments = {};
   final Map<String, PendingChange> _pending = {};
   final Map<String, String> _userNames = {};
+  final Map<String, String> _uidByEmail = {};
 
   @override
   Stream<List<Group>> watchGroups(String userId) async* {
@@ -96,7 +100,8 @@ class InMemorySyncLocalStore implements SyncLocalStore {
   Future<void> enqueueChange(PendingChange change) async {
     final key = '${change.entityType.name}:${change.entityId}';
     final existing = _pending[key];
-    if (existing != null && !shouldApplyIncoming(existing.updatedAt, change.updatedAt)) {
+    if (existing != null &&
+        !shouldApplyIncoming(existing.updatedAt, change.updatedAt)) {
       return;
     }
     _pending[key] = change;
@@ -112,6 +117,24 @@ class InMemorySyncLocalStore implements SyncLocalStore {
   @override
   Future<void> removePendingChange(String changeId) async {
     _pending.removeWhere((_, item) => item.id == changeId);
+  }
+
+  @override
+  Future<void> cacheUserProfiles(List<AppUser> users) async {
+    for (final user in users) {
+      final email = user.email.trim().toLowerCase();
+      if (email.isNotEmpty) {
+        _uidByEmail[email] = user.uid;
+      }
+      if (user.displayName.isNotEmpty) {
+        _userNames[user.uid] = user.displayName;
+      }
+    }
+  }
+
+  @override
+  Future<String?> findCachedUserIdByEmail(String email) async {
+    return _uidByEmail[email.trim().toLowerCase()];
   }
 
   @override

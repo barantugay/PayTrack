@@ -72,6 +72,11 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
       return;
     }
 
+    if (_emailController.text.trim().isNotEmpty) {
+      await _addEmail();
+      if (!mounted || _emailError != null) return;
+    }
+
     final group = await ref
         .read(groupViewModelProvider.notifier)
         .createGroup(name, List.of(_emails));

@@ -1,10 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/app_user.dart';
 import '../models/group.dart';
 import '../models/payment_record.dart';
 import '../models/subscription.dart';
 
 abstract class RemoteSyncGateway {
+  Stream<List<AppUser>> watchUsers();
   Stream<List<Group>> watchUserGroups(String userId);
   Stream<List<PaymentRecord>> watchGroupPayments(String groupId);
 
@@ -21,6 +23,15 @@ class FirestoreSyncGateway implements RemoteSyncGateway {
 
   FirestoreSyncGateway({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
+
+  @override
+  Stream<List<AppUser>> watchUsers() {
+    return _firestore.collection('users').snapshots().map(
+          (snap) => snap.docs
+              .map((doc) => AppUser.fromMap(doc.data(), uid: doc.id))
+              .toList(),
+        );
+  }
 
   @override
   Stream<List<Group>> watchUserGroups(String userId) {

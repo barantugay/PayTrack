@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../models/app_user.dart';
 import '../models/group.dart';
 import '../models/payment_record.dart';
 import '../models/pending_change.dart';
@@ -46,6 +47,7 @@ class SyncService {
 
   StreamSubscription<bool>? _networkSub;
   StreamSubscription<List<Group>>? _groupsSub;
+  StreamSubscription<List<AppUser>>? _usersSub;
   final Map<String, StreamSubscription<List<PaymentRecord>>> _paymentSubs = {};
 
   bool _isFlushing = false;
@@ -67,6 +69,15 @@ class SyncService {
         flushPendingChanges();
       }
     });
+
+    _usersSub = remote.watchUsers().listen(
+      (users) async {
+        await local.cacheUserProfiles(users);
+      },
+      onError: (Object e) {
+        debugPrint('Users snapshot error: $e');
+      },
+    );
 
     _groupsSub = remote.watchUserGroups(userId).listen(
       (groups) async {
@@ -228,6 +239,8 @@ class SyncService {
   void _stopSyncListeners() {
     _networkSub?.cancel();
     _networkSub = null;
+    _usersSub?.cancel();
+    _usersSub = null;
     _groupsSub?.cancel();
     _groupsSub = null;
     for (final sub in _paymentSubs.values) {

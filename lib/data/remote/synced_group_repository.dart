@@ -1,5 +1,6 @@
 import 'package:uuid/uuid.dart';
 
+import '../models/app_user.dart';
 import '../models/group.dart';
 import '../models/payment_record.dart';
 import '../models/subscription.dart';
@@ -49,12 +50,6 @@ class SyncedGroupRepository implements GroupRepository {
     }
 
     final memberIds = <String>{currentUserId};
-    if (memberEmails.isNotEmpty && !await network.isOnline()) {
-      throw const GroupException(
-        'Internet connection required to look up member emails.',
-      );
-    }
-
     for (final email in memberEmails) {
       final uid = await findUserIdByEmail(email);
       if (uid == null) {
@@ -166,13 +161,27 @@ class SyncedGroupRepository implements GroupRepository {
 
   @override
   Future<String?> findUserIdByEmail(String email) async {
+    final normalized = email.trim().toLowerCase();
+    final cachedUid = await local.findCachedUserIdByEmail(normalized);
+    if (cachedUid != null) {
+      return cachedUid;
+    }
+
     if (!await network.isOnline()) {
       throw const GroupException(
-        'Internet connection required to look up member emails.',
+        'Offline: user is not in local cache yet.',
       );
     }
     try {
-      return await remote.findUserIdByEmail(email);
+      final uid = await remote.findUserIdByEmail(normalized);
+      if (uid != null) {
+        final names = await remote.getUserNames([uid]);
+        final displayName = names[uid] ?? normalized;
+        await local.cacheUserProfiles([
+          AppUser(uid: uid, email: normalized, displayName: displayName),
+        ]);
+      }
+      return uid;
     } catch (_) {
       throw const GroupException('Could not verify email. Check connection.');
     }
