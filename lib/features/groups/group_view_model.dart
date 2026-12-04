@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/group.dart';
 import '../../data/models/payment_record.dart';
+import '../../data/models/subscription.dart';
+import '../../data/remote/reminder_notification_service.dart';
 import '../../data/repositories/group_repository.dart';
 import '../auth/auth_providers.dart';
 
@@ -16,8 +18,15 @@ final paymentPeriodProvider = Provider<String>((ref) {
   return FakeGroupRepository.seedPeriod;
 });
 
+final notificationServiceProvider = Provider<NotificationService>((ref) {
+  return FlutterLocalNotificationService();
+});
+
 final groupRepositoryProvider = Provider<GroupRepository>((ref) {
-  return FakeGroupRepository(currentUserId: ref.watch(currentUserIdProvider));
+  return FakeGroupRepository(
+    currentUserId: ref.watch(currentUserIdProvider),
+    notificationService: ref.watch(notificationServiceProvider),
+  );
 });
 
 final groupsProvider = StreamProvider<List<Group>>((ref) {
@@ -80,6 +89,58 @@ class GroupViewModel extends AsyncNotifier<void> {
     } catch (_, st) {
       state = AsyncError('Could not create group. Please try again.', st);
       return null;
+    }
+  }
+
+  Future<bool> markAsPaid(String paymentId) {
+    return _runAction(
+      () => ref.read(groupRepositoryProvider).markAsPaid(paymentId),
+      fallbackMessage: 'Could not update payment status.',
+    );
+  }
+
+  Future<bool> sendReminder(String paymentId) {
+    return _runAction(
+      () => ref.read(groupRepositoryProvider).sendReminder(paymentId),
+      fallbackMessage: 'Could not send reminder.',
+    );
+  }
+
+  Future<List<PaymentRecord>> generatePaymentRecords(
+    Subscription subscription,
+    Group group,
+  ) async {
+    state = const AsyncLoading();
+    try {
+      final records = await ref
+          .read(groupRepositoryProvider)
+          .generatePaymentRecords(subscription, group);
+      state = const AsyncData(null);
+      return records;
+    } on GroupException catch (e, st) {
+      state = AsyncError(e.message, st);
+      return const [];
+    } catch (_, st) {
+      state = AsyncError('Could not generate payment records.', st);
+      return const [];
+    }
+  }
+
+  Future<bool> _runAction(
+    Future<void> Function() action, {
+    required String fallbackMessage,
+  }) async {
+    state = const AsyncLoading();
+    try {
+      await action();
+      state = const AsyncData(null);
+      return true;
+    } on GroupException catch (e, st) {
+      state = AsyncError(e.message, st);
+      return false;
+    } catch (_, st) {
+      state = AsyncError(fallbackMessage, st);
+      return false;
     }
   }
 

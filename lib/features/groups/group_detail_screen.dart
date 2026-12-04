@@ -46,6 +46,8 @@ class _DetailBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final period = ref.watch(paymentPeriodProvider);
+    final currentUserId = ref.watch(currentUserIdProvider);
+    final isGroupOwner = group.ownerId == currentUserId;
     final names = ref.watch(memberNamesProvider(group.id)).value ?? const {};
     final payments = ref.watch(groupPaymentsProvider(group.id));
 
@@ -89,7 +91,8 @@ class _DetailBody extends ConsumerWidget {
                 _MemberCard(
                   record: record,
                   name: names[record.memberId] ?? 'Member',
-                  isOwner: record.memberId == group.ownerId,
+                  isMemberOwner: record.memberId == group.ownerId,
+                  canManage: isGroupOwner,
                 ),
           ],
         );
@@ -151,50 +154,126 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-class _MemberCard extends StatelessWidget {
+class _MemberCard extends ConsumerWidget {
   final PaymentRecord record;
   final String name;
-  final bool isOwner;
+  final bool isMemberOwner;
+  final bool canManage;
 
   const _MemberCard({
     required this.record,
     required this.name,
-    required this.isOwner,
+    required this.isMemberOwner,
+    required this.canManage,
   });
 
+  Future<void> _runPaymentAction(
+    BuildContext context,
+    WidgetRef ref, {
+    required Future<bool> Function() action,
+    required String successMessage,
+    required String fallbackError,
+  }) async {
+    final ok = await action();
+    if (!context.mounted) return;
+    if (ok) {
+      showPayTrackSnackBar(context, successMessage);
+    } else {
+      final err =
+          ref.read(groupViewModelProvider).error?.toString() ?? fallbackError;
+      showPayTrackSnackBar(context, err, isError: true);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isPaid = record.status == PayStatus.paid;
+    final isBusy = ref.watch(groupViewModelProvider).isLoading;
 
     return PayTrackCard(
-      child: Row(
+      child: Column(
         children: [
-          MemberAvatar(name: name),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isOwner ? '$name (owner)' : name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
+          Row(
+            children: [
+              MemberAvatar(name: name),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isMemberOwner ? '$name (owner)' : name,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Share ${formatMoney(record.shareAmount)}',
+                      style: const TextStyle(color: AppColors.textSecondary),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Share ${formatMoney(record.shareAmount)}',
-                  style: const TextStyle(color: AppColors.textSecondary),
-                ),
-              ],
-            ),
+              ),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                switchInCurve: Curves.easeOut,
+                child: StatusChip(key: ValueKey(isPaid), isPaid: isPaid),
+              ),
+            ],
           ),
-          AnimatedSwitcher(
+          AnimatedSize(
             duration: const Duration(milliseconds: 250),
-            switchInCurve: Curves.easeOut,
-            child: StatusChip(key: ValueKey(isPaid), isPaid: isPaid),
+            curve: Curves.easeOutCubic,
+            child: (!isPaid && canManage)
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: isBusy
+                                ? null
+                                : () => _runPaymentAction(
+                                      context,
+                                      ref,
+                                      action: () => ref
+                                          .read(groupViewModelProvider.notifier)
+                                          .sendReminder(record.id),
+                                      successMessage: 'Reminder sent to $name',
+                                      fallbackError: 'Could not send reminder.',
+                                    ),
+                            child: const Text('Send reminder'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: isBusy
+                                ? null
+                                : () => _runPaymentAction(
+                                      context,
+                                      ref,
+                                      action: () => ref
+                                          .read(groupViewModelProvider.notifier)
+                                          .markAsPaid(record.id),
+                                      successMessage: '$name marked as paid',
+                                      fallbackError:
+                                          'Could not update payment.',
+                                    ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.primary,
+                              side: const BorderSide(color: AppColors.primary),
+                            ),
+                            child: const Text('Mark as paid'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
           ),
         ],
       ),

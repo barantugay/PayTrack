@@ -4,6 +4,9 @@ import 'package:uuid/uuid.dart';
 
 import '../models/group.dart';
 import '../models/payment_record.dart';
+import '../models/subscription.dart';
+import '../remote/reminder_notification_service.dart';
+import 'share_calculator.dart';
 
 class GroupException implements Exception {
   final String message;
@@ -23,6 +26,16 @@ abstract class GroupRepository {
 
   Stream<List<PaymentRecord>> watchPayments(String groupId, String period);
 
+  Future<List<PaymentRecord>> generatePaymentRecords(
+    Subscription subscription,
+    Group group, {
+    DateTime? now,
+  });
+
+  Future<void> markAsPaid(String paymentId);
+
+  Future<void> sendReminder(String paymentId);
+
   Future<String?> findUserIdByEmail(String email);
 
   Future<Map<String, String>> getMemberNames(List<String> memberIds);
@@ -34,6 +47,7 @@ class FakeGroupRepository implements GroupRepository {
 
   final String currentUserId;
   final String currentUserName;
+  final NotificationService? notificationService;
 
   final _uuid = const Uuid();
   final _changes = StreamController<void>.broadcast();
@@ -55,6 +69,7 @@ class FakeGroupRepository implements GroupRepository {
   FakeGroupRepository({
     required this.currentUserId,
     this.currentUserName = 'You',
+    this.notificationService,
   }) {
     _seed();
   }
@@ -109,6 +124,97 @@ class FakeGroupRepository implements GroupRepository {
     await for (final _ in _changes.stream) {
       yield _paymentsOf(groupId, period);
     }
+  }
+
+  @override
+  Future<List<PaymentRecord>> generatePaymentRecords(
+    Subscription subscription,
+    Group group, {
+    DateTime? now,
+  }) async {
+    if (group.memberIds.isEmpty) {
+      throw const GroupException('Group has no members.');
+    }
+
+    final timestamp = now ?? DateTime.now();
+    final period = formatYearMonth(timestamp);
+    final shares = calculateShares(
+      totalPrice: subscription.price,
+      memberIds: group.memberIds,
+      ownerId: group.ownerId,
+    );
+
+    final created = <PaymentRecord>[];
+    for (final entry in shares.entries) {
+      final exists = _payments.any(
+        (p) =>
+            !p.isDeleted &&
+            p.subscriptionId == subscription.id &&
+            p.groupId == group.id &&
+            p.memberId == entry.key &&
+            p.period == period,
+      );
+      if (exists) continue;
+
+      final record = PaymentRecord(
+        id: _uuid.v4(),
+        subscriptionId: subscription.id,
+        groupId: group.id,
+        memberId: entry.key,
+        period: period,
+        shareAmount: entry.value,
+        status: PayStatus.pending,
+        updatedAt: timestamp,
+      );
+      _payments.add(record);
+      created.add(record);
+    }
+
+    if (created.isNotEmpty) {
+      _changes.add(null);
+    }
+    return created;
+  }
+
+  @override
+  Future<void> markAsPaid(String paymentId) async {
+    final index = _payments.indexWhere((p) => p.id == paymentId && !p.isDeleted);
+    if (index == -1) {
+      throw const GroupException('Payment record not found.');
+    }
+
+    final now = DateTime.now();
+    _payments[index] = _payments[index].copyWith(
+      status: PayStatus.paid,
+      paidAt: now,
+      updatedAt: now,
+    );
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> sendReminder(String paymentId) async {
+    final record = _payments
+        .where((p) => p.id == paymentId && !p.isDeleted)
+        .firstOrNull;
+    if (record == null) {
+      throw const GroupException('Payment record not found.');
+    }
+    if (record.status == PayStatus.paid) {
+      throw const GroupException('This payment is already marked as paid.');
+    }
+
+    final group = await getById(record.groupId);
+    final names = await getMemberNames([record.memberId]);
+    final memberName = names[record.memberId] ?? 'Member';
+    final groupName = group?.name ?? 'PayTrack';
+    final amountText = record.shareAmount.toStringAsFixed(2);
+
+    await notificationService?.showPaymentReminder(
+      id: record.id.hashCode & 0x7FFFFFFF,
+      title: 'Payment reminder · $groupName',
+      body: '$memberName owes ₺$amountText for ${record.period}.',
+    );
   }
 
   @override
