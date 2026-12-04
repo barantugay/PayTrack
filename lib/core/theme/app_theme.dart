@@ -3,23 +3,23 @@ import 'package:google_fonts/google_fonts.dart';
 
 class AppColors {
   static const Color primary = Color(
-    0xFF0F5C54,
-  ); // Koyu yeşil/teal (AppBar, butonlar)
+    0xFF006A6A,
+  ); // Koyu teal (AppBar, butonlar)
   static const Color primaryLight = Color(
-    0xFFE0EFEA,
-  ); // Açık yeşil kart/seçili arka plan
+    0xFFCCE8E7,
+  ); // Primary Container (seçili/vurgulu kartlar)
   static const Color background = Color(
-    0xFFF6F8F7,
-  ); // Temiz açık gri/beyaz arka plan
+    0xFFF4FBFA,
+  ); // Açık teal arka plan
   static const Color surface = Colors.white; // Kart arka planı
   static const Color border = Color(0xFFDDE3E1); // İnce kenarlıklar
 
-  static const Color textPrimary = Color(0xFF1A2421);
+  static const Color textPrimary = Color(0xFF191C1C);
   static const Color textSecondary = Color(0xFF64746F);
 
   static const Color paid = Color(0xFF2E7D32); // Paid yeşil
-  static const Color pending = Color(0xFFD96B27); // Pending turuncu
-  static const Color error = Color(0xFFD32F2F); // Delete / Hata kırmızısı
+  static const Color pending = Color(0xFF9A5B00); // Pending amber
+  static const Color error = Color(0xFFBA1A1A); // Delete / Hata kırmızısı
 }
 
 class AppTheme {
@@ -36,6 +36,28 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.background,
       fontFamily: GoogleFonts.inter().fontFamily,
+      textTheme: const TextTheme(
+        headlineSmall: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w500,
+          color: AppColors.textPrimary,
+        ),
+        titleMedium: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w500,
+          color: AppColors.textPrimary,
+        ),
+        bodyMedium: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w400,
+          color: AppColors.textPrimary,
+        ),
+        labelMedium: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: AppColors.textSecondary,
+        ),
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
