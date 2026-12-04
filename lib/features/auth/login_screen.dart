@@ -182,13 +182,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       labelText: 'Full Name',
                                       prefixIcon:
                                           const Icon(Icons.person_outline),
-                                      helperText: _nameError ??
+                                      helperText:
                                           'Shown to members in shared groups',
-                                      helperStyle: TextStyle(
-                                        color: _nameError != null
-                                            ? AppColors.error
-                                            : AppColors.textSecondary,
-                                      ),
                                       errorText: _nameError,
                                     ),
                                   ),
@@ -232,15 +227,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           decoration: InputDecoration(
                             labelText: 'Password',
                             prefixIcon: const Icon(Icons.lock_outline),
-                            helperText: _passwordError ??
-                                (_isRegisterMode
-                                    ? 'Must be at least 6 characters'
-                                    : null),
-                            helperStyle: TextStyle(
-                              color: _passwordError != null
-                                  ? AppColors.error
-                                  : AppColors.textSecondary,
-                            ),
+                            helperText: _isRegisterMode
+                                ? 'Must be at least 6 characters'
+                                : null,
                             errorText: _passwordError,
                             suffixIcon: IconButton(
                               constraints: const BoxConstraints(

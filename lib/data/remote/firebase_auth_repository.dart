@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/app_user.dart';
 import '../repositories/auth_repository.dart';
@@ -63,7 +64,7 @@ class FirebaseAuthRepository implements AuthRepository {
     final trimmedName = displayName?.trim() ?? '';
     final resolvedName = trimmedName.isNotEmpty
         ? trimmedName
-        : _defaultNameFromEmail(normalizedEmail);
+        : AppUser.fallbackNameFromEmail(normalizedEmail);
 
     try {
       final credential = await _auth.createUserWithEmailAndPassword(
@@ -81,7 +82,7 @@ class FirebaseAuthRepository implements AuthRepository {
         email: user.email ?? normalizedEmail,
         displayName: resolvedName,
       );
-      await _syncUserDocument(appUser);
+      await _syncUserDocument(appUser, required: true);
       return appUser;
     } on FirebaseAuthException catch (e) {
       throw AuthException(_mapAuthError(e), code: e.code);
@@ -108,20 +109,25 @@ class FirebaseAuthRepository implements AuthRepository {
       if (doc.exists && doc.data() != null) {
         return AppUser.fromMap(doc.data()!, uid: user.uid);
       }
-    } catch (_) {
-      // Offline veya Firestore gecikmesinde auth oturumu yine de devam etsin.
+    } catch (e) {
+      debugPrint('Failed to load user profile from Firestore: $e');
     }
     return fallback;
   }
 
-  Future<void> _syncUserDocument(AppUser user) async {
+  Future<void> _syncUserDocument(AppUser user, {bool required = false}) async {
     try {
       await _firestore.collection('users').doc(user.uid).set({
         'email': user.email,
         'displayName': user.displayName,
       }, SetOptions(merge: true));
-    } catch (_) {
-      // Firestore yazimi gecikse bile giris akisi bloklanmasin.
+    } catch (e) {
+      debugPrint('Failed to sync user document to Firestore: $e');
+      if (required) {
+        throw const AuthException(
+          'Account created, but profile sync failed. Please sign in again.',
+        );
+      }
     }
   }
 
@@ -131,14 +137,9 @@ class FirebaseAuthRepository implements AuthRepository {
     return AppUser(
       uid: user.uid,
       email: email,
-      displayName: name.isNotEmpty ? name : _defaultNameFromEmail(email),
+      displayName:
+          name.isNotEmpty ? name : AppUser.fallbackNameFromEmail(email),
     );
-  }
-
-  String _defaultNameFromEmail(String email) {
-    final atIndex = email.indexOf('@');
-    if (atIndex > 0) return email.substring(0, atIndex);
-    return 'User';
   }
 
   String _mapAuthError(FirebaseAuthException e) {

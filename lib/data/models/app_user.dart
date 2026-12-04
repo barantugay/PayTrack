@@ -36,11 +36,12 @@ class AppUser {
     return AppUser(
       uid: resolvedUid,
       email: email,
-      displayName: rawName.isNotEmpty ? rawName : _fallbackName(email),
+      displayName:
+          rawName.isNotEmpty ? rawName : fallbackNameFromEmail(email),
     );
   }
 
-  static String _fallbackName(String email) {
+  static String fallbackNameFromEmail(String email) {
     final atIndex = email.indexOf('@');
     if (atIndex > 0) return email.substring(0, atIndex);
     return 'User';

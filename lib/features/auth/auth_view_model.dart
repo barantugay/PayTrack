@@ -9,55 +9,49 @@ class AuthViewModel extends AsyncNotifier<void> {
   @override
   FutureOr<void> build() => null;
 
-  Future<bool> signIn(String email, String password) async {
-    state = const AsyncLoading();
-    try {
-      await ref.read(authRepositoryProvider).signIn(email, password);
-      state = const AsyncData(null);
-      return true;
-    } on AuthException catch (e, st) {
-      state = AsyncError(e.message, st);
-      return false;
-    } catch (e, st) {
-      state = AsyncError('Sign in failed. Please try again.', st);
-      return false;
-    }
+  Future<bool> signIn(String email, String password) {
+    return _runAction(
+      () => ref.read(authRepositoryProvider).signIn(email, password),
+      fallbackMessage: 'Sign in failed. Please try again.',
+    );
   }
 
   Future<bool> register(
     String email,
     String password, {
     String? displayName,
-  }) async {
-    state = const AsyncLoading();
-    try {
-      await ref.read(authRepositoryProvider).register(
+  }) {
+    return _runAction(
+      () => ref.read(authRepositoryProvider).register(
             email,
             password,
             displayName: displayName,
-          );
-      state = const AsyncData(null);
-      return true;
-    } on AuthException catch (e, st) {
-      state = AsyncError(e.message, st);
-      return false;
-    } catch (e, st) {
-      state = AsyncError('Registration failed. Please try again.', st);
-      return false;
-    }
+          ),
+      fallbackMessage: 'Registration failed. Please try again.',
+    );
   }
 
-  Future<bool> signOut() async {
+  Future<bool> signOut() {
+    return _runAction(
+      () => ref.read(authRepositoryProvider).signOut(),
+      fallbackMessage: 'Sign out failed. Please try again.',
+    );
+  }
+
+  Future<bool> _runAction(
+    Future<void> Function() action, {
+    required String fallbackMessage,
+  }) async {
     state = const AsyncLoading();
     try {
-      await ref.read(authRepositoryProvider).signOut();
+      await action();
       state = const AsyncData(null);
       return true;
     } on AuthException catch (e, st) {
       state = AsyncError(e.message, st);
       return false;
-    } catch (e, st) {
-      state = AsyncError('Sign out failed. Please try again.', st);
+    } catch (_, st) {
+      state = AsyncError(fallbackMessage, st);
       return false;
     }
   }

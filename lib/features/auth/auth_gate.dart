@@ -5,48 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/app_user.dart';
-import '../../shared/widgets/common_widgets.dart';
 import 'auth_providers.dart';
 import 'login_screen.dart';
 import 'splash_screen.dart';
 
-final _authRouter = GoRouter(
-  initialLocation: '/splash',
-  routes: [
-    GoRoute(
-      path: '/splash',
-      pageBuilder: (context, state) => _fadeSlidePage(
-        state,
-        const SplashScreen(),
-      ),
-    ),
-    GoRoute(
-      path: '/login',
-      pageBuilder: (context, state) => _fadeSlidePage(
-        state,
-        const LoginScreen(),
-      ),
-    ),
-  ],
-);
-
-CustomTransitionPage<void> _fadeSlidePage(GoRouterState state, Widget child) {
-  return CustomTransitionPage<void>(
-    key: state.pageKey,
-    transitionDuration: const Duration(milliseconds: 250),
-    child: child,
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-      );
-      return FadeTransition(opacity: curved, child: child);
-    },
-  );
-}
-
-/// Auth durumuna gore Splash, Login/Register veya ana appRouter'i gosterir.
-/// Kisi 3'un app_router.dart dosyasina dokunmadan /splash ve /login akisini yonetir.
 class AuthGate extends ConsumerStatefulWidget {
   const AuthGate({super.key});
 
@@ -55,73 +17,115 @@ class AuthGate extends ConsumerStatefulWidget {
 }
 
 class _AuthGateState extends ConsumerState<AuthGate> {
-  String? _pendingBannerMessage;
-  bool _hadPreviousState = false;
-  bool _wasAuthenticated = false;
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  final _isLoadingNotifier = ValueNotifier<bool>(true);
+  late final GoRouter _authRouter;
+  bool? _wasAuthenticated;
+
+  @override
+  void initState() {
+    super.initState();
+    _authRouter = GoRouter(
+      initialLocation: '/splash',
+      refreshListenable: _isLoadingNotifier,
+      redirect: (context, state) {
+        return _isLoadingNotifier.value ? '/splash' : '/login';
+      },
+      routes: [
+        GoRoute(
+          path: '/splash',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const SplashScreen()),
+        ),
+        GoRoute(
+          path: '/login',
+          pageBuilder: (context, state) =>
+              _fadePage(state, const LoginScreen()),
+        ),
+      ],
+    );
+  }
+
+  @override
+  void dispose() {
+    _authRouter.dispose();
+    _isLoadingNotifier.dispose();
+    super.dispose();
+  }
+
+  CustomTransitionPage<void> _fadePage(GoRouterState state, Widget child) {
+    return CustomTransitionPage<void>(
+      key: state.pageKey,
+      transitionDuration: const Duration(milliseconds: 250),
+      child: child,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(opacity: curved, child: child);
+      },
+    );
+  }
+
+  void _showStatusSnackBar(String message) {
+    final messenger = _messengerKey.currentState;
+    if (messenger == null) return;
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppColors.primary,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final authAsync = ref.watch(authStateProvider);
+    final isLoading = authAsync.isLoading && !authAsync.hasValue;
+    if (_isLoadingNotifier.value != isLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _isLoadingNotifier.value = isLoading;
+      });
+    }
 
     ref.listen<AsyncValue<AppUser?>>(authStateProvider, (previous, next) {
       if (next.isLoading) return;
       final isSignedIn = next.value != null;
-
-      if (_hadPreviousState && isSignedIn != _wasAuthenticated) {
-        _pendingBannerMessage =
-            isSignedIn ? 'Signed in successfully' : 'Signed out';
+      if (_wasAuthenticated != null && _wasAuthenticated != isSignedIn) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _showStatusSnackBar(
+            isSignedIn ? 'Signed in successfully' : 'Signed out',
+          );
+        });
       }
-      _hadPreviousState = true;
       _wasAuthenticated = isSignedIn;
     });
 
-    if (authAsync.isLoading && !authAsync.hasValue) {
-      return MaterialApp(
-        title: 'PayTrack',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        home: const SplashScreen(),
-      );
-    }
-
     final user = authAsync.value;
-    if (user == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final currentLoc =
-            _authRouter.routerDelegate.currentConfiguration.uri.path;
-        if (currentLoc != '/login') {
-          _authRouter.go('/login');
-        }
-      });
+    if (isLoading || user == null) {
       return MaterialApp.router(
         key: const ValueKey('auth-router'),
+        scaffoldMessengerKey: _messengerKey,
         title: 'PayTrack',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         routerConfig: _authRouter,
-        builder: _withPendingSnackBar,
       );
     }
 
     return MaterialApp.router(
       key: const ValueKey('main-router'),
+      scaffoldMessengerKey: _messengerKey,
       title: 'PayTrack',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       routerConfig: appRouter,
-      builder: _withPendingSnackBar,
     );
-  }
-
-  Widget _withPendingSnackBar(BuildContext context, Widget? child) {
-    final message = _pendingBannerMessage;
-    if (message != null) {
-      _pendingBannerMessage = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        showPayTrackSnackBar(context, message);
-      });
-    }
-    return child ?? const SizedBox.shrink();
   }
 }
