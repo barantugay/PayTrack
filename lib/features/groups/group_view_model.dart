@@ -93,8 +93,11 @@ final groupsProvider = StreamProvider<List<Group>>((ref) {
   return ref.watch(groupRepositoryProvider).watchGroups();
 });
 
-final groupProvider = FutureProvider.family<Group?, String>((ref, groupId) {
-  return ref.watch(groupRepositoryProvider).getById(groupId);
+final groupProvider =
+    Provider.family<AsyncValue<Group?>, String>((ref, groupId) {
+  return ref.watch(groupsProvider).whenData(
+        (groups) => groups.where((g) => g.id == groupId).firstOrNull,
+      );
 });
 
 final groupPaymentsProvider =
@@ -116,7 +119,7 @@ final myShareProvider = Provider.family<double?, String>((ref, groupId) {
 final memberNamesProvider =
     FutureProvider.family<Map<String, String>, String>((ref, groupId) async {
   final repository = ref.watch(groupRepositoryProvider);
-  final group = await repository.getById(groupId);
+  final group = ref.watch(groupProvider(groupId)).value;
   if (group == null) return {};
   return repository.getMemberNames(group.memberIds);
 });

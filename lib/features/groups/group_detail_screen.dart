@@ -61,6 +61,9 @@ class _DetailBody extends ConsumerWidget {
       ),
       data: (records) {
         final first = records.isEmpty ? null : records.first;
+        final recordByMember = {
+          for (final record in records) record.memberId: record,
+        };
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -72,9 +75,9 @@ class _DetailBody extends ConsumerWidget {
               share: first?.shareAmount,
             ),
             const SizedBox(height: 24),
-            const Text(
-              'Members',
-              style: TextStyle(
+            Text(
+              'Members (${group.memberIds.length})',
+              style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
@@ -82,17 +85,25 @@ class _DetailBody extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             if (records.isEmpty)
-              const Text(
-                'No payments for this period yet.',
-                style: TextStyle(color: AppColors.textSecondary),
-              )
-            else
-              for (final record in records)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'No payments for this period yet.',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
+            for (final memberId in group.memberIds)
+              if (recordByMember[memberId] case final record?)
                 _MemberCard(
                   record: record,
-                  name: names[record.memberId] ?? 'Member',
-                  isMemberOwner: record.memberId == group.ownerId,
+                  name: names[memberId] ?? 'Member',
+                  isMemberOwner: memberId == group.ownerId,
                   canManage: isGroupOwner,
+                )
+              else
+                _PendingSetupMemberCard(
+                  name: names[memberId] ?? 'Member',
+                  isMemberOwner: memberId == group.ownerId,
                 ),
           ],
         );
@@ -204,93 +215,143 @@ class _MemberCard extends ConsumerWidget {
         );
       },
       child: PayTrackCard(
-      child: Column(
-        children: [
-          Row(
-            children: [
-              MemberAvatar(name: name),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isMemberOwner ? '$name (owner)' : name,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+        child: Column(
+          children: [
+            Row(
+              children: [
+                MemberAvatar(name: name),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isMemberOwner ? '$name (owner)' : name,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Share ${formatMoney(record.shareAmount)}',
-                      style: const TextStyle(color: AppColors.textSecondary),
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(
+                        'Share ${formatMoney(record.shareAmount)}',
+                        style: const TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                switchInCurve: Curves.easeOut,
-                child: StatusChip(key: ValueKey(isPaid), isPaid: isPaid),
-              ),
-            ],
-          ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeOutCubic,
-            child: (!isPaid && canManage)
-                ? Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: isBusy
-                                ? null
-                                : () => _runPaymentAction(
-                                      context,
-                                      ref,
-                                      action: () => ref
-                                          .read(groupViewModelProvider.notifier)
-                                          .sendReminder(record.id),
-                                      successMessage: 'Reminder sent to $name',
-                                      fallbackError: 'Could not send reminder.',
-                                    ),
-                            child: const Text('Send reminder'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: isBusy
-                                ? null
-                                : () => _runPaymentAction(
-                                      context,
-                                      ref,
-                                      action: () => ref
-                                          .read(groupViewModelProvider.notifier)
-                                          .markAsPaid(record.id),
-                                      successMessage: '$name marked as paid',
-                                      fallbackError:
-                                          'Could not update payment.',
-                                    ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.primary,
-                              side: const BorderSide(color: AppColors.primary),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  switchInCurve: Curves.easeOut,
+                  child: StatusChip(key: ValueKey(isPaid), isPaid: isPaid),
+                ),
+              ],
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOutCubic,
+              child: (!isPaid && canManage)
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: isBusy
+                                  ? null
+                                  : () => _runPaymentAction(
+                                        context,
+                                        ref,
+                                        action: () => ref
+                                            .read(
+                                              groupViewModelProvider.notifier,
+                                            )
+                                            .sendReminder(record.id),
+                                        successMessage:
+                                            'Reminder sent to $name',
+                                        fallbackError:
+                                            'Could not send reminder.',
+                                      ),
+                              child: const Text('Send reminder'),
                             ),
-                            child: const Text('Mark as paid'),
                           ),
-                        ),
-                      ],
-                    ),
-                  )
-                : const SizedBox.shrink(),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: isBusy
+                                  ? null
+                                  : () => _runPaymentAction(
+                                        context,
+                                        ref,
+                                        action: () => ref
+                                            .read(
+                                              groupViewModelProvider.notifier,
+                                            )
+                                            .markAsPaid(record.id),
+                                        successMessage: '$name marked as paid',
+                                        fallbackError:
+                                            'Could not update payment.',
+                                      ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.primary,
+                                side: const BorderSide(
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              child: const Text('Mark as paid'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PendingSetupMemberCard extends StatelessWidget {
+  final String name;
+  final bool isMemberOwner;
+
+  const _PendingSetupMemberCard({
+    required this.name,
+    required this.isMemberOwner,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return PayTrackCard(
+      child: Row(
+        children: [
+          MemberAvatar(name: name),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isMemberOwner ? '$name (owner)' : name,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'No subscription share yet',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              ],
+            ),
           ),
         ],
       ),
-    ),
     );
   }
 }

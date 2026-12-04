@@ -52,6 +52,8 @@ class SyncService {
 
   bool _isFlushing = false;
   String? _activeUserId;
+  bool _usersLoaded = false;
+  Set<String> _knownUserIds = {};
 
   SyncService({
     required this.local,
@@ -72,7 +74,10 @@ class SyncService {
 
     _usersSub = remote.watchUsers().listen(
       (users) async {
+        _knownUserIds = users.map((u) => u.uid).toSet();
+        _usersLoaded = true;
         await local.cacheUserProfiles(users);
+        await _pruneUndefinedMembers(userId);
       },
       onError: (Object e) {
         debugPrint('Users snapshot error: $e');
@@ -83,9 +88,10 @@ class SyncService {
       (groups) async {
         final activeGroupIds = <String>{};
         for (final group in groups) {
-          await applyRemoteGroup(group);
-          if (!group.isDeleted) {
-            activeGroupIds.add(group.id);
+          final cleaned = await _removeUndefinedMembersIfReady(group, userId);
+          await applyRemoteGroup(cleaned);
+          if (!cleaned.isDeleted) {
+            activeGroupIds.add(cleaned.id);
           }
         }
         _syncPaymentListeners(activeGroupIds);
@@ -236,6 +242,36 @@ class SyncService {
     }
   }
 
+  Future<void> _pruneUndefinedMembers(String userId) async {
+    final currentGroups = await local.watchGroups(userId).first;
+    for (final group in currentGroups) {
+      await _removeUndefinedMembersIfReady(group, userId);
+    }
+  }
+
+  Future<Group> _removeUndefinedMembersIfReady(
+    Group group,
+    String userId,
+  ) async {
+    if (!_usersLoaded || group.isDeleted || group.ownerId != userId) {
+      return group;
+    }
+
+    final validMembers = group.memberIds
+        .where((id) => id == group.ownerId || _knownUserIds.contains(id))
+        .toList();
+    if (validMembers.length == group.memberIds.length) {
+      return group;
+    }
+
+    final cleaned = group.copyWith(
+      memberIds: validMembers,
+      updatedAt: DateTime.now(),
+    );
+    await writeGroup(cleaned);
+    return cleaned;
+  }
+
   void _stopSyncListeners() {
     _networkSub?.cancel();
     _networkSub = null;
@@ -248,6 +284,8 @@ class SyncService {
     }
     _paymentSubs.clear();
     _activeUserId = null;
+    _usersLoaded = false;
+    _knownUserIds = {};
   }
 
   void dispose() {
