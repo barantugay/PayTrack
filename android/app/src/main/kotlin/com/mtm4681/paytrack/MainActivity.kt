@@ -1,4 +1,4 @@
-package com.example.paytrack
+package com.mtm4681.paytrack
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/catalog/catalog_screen.dart';
+import '../../features/groups/create_group_screen.dart';
+import '../../features/groups/group_detail_screen.dart';
+import '../../features/groups/groups_list_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/statistics/statistics_screen.dart';
 
@@ -56,8 +59,7 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/groups',
-              builder: (context, state) =>
-                  const _PlaceholderPage(title: 'Groups'),
+              builder: (context, state) => const GroupsListScreen(),
             ),
           ],
         ),
@@ -90,7 +92,7 @@ final GoRouter appRouter = GoRouter(
       path: '/create-group',
       pageBuilder: (context, state) => _slideFromBottom(
         state,
-        const _PlaceholderPage(title: 'Create Group'),
+        const CreateGroupScreen(),
       ),
     ),
     GoRoute(
@@ -109,7 +111,7 @@ final GoRouter appRouter = GoRouter(
       path: '/group/:id',
       pageBuilder: (context, state) => _slideFromRight(
         state,
-        _PlaceholderPage(title: 'Group #${state.pathParameters['id']}'),
+        GroupDetailScreen(groupId: state.pathParameters['id']!),
       ),
     ),
   ],
