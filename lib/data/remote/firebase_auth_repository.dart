@@ -9,11 +9,9 @@ class FirebaseAuthRepository implements AuthRepository {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
-  FirebaseAuthRepository({
-    FirebaseAuth? auth,
-    FirebaseFirestore? firestore,
-  })  : _auth = auth ?? FirebaseAuth.instance,
-        _firestore = firestore ?? FirebaseFirestore.instance;
+  FirebaseAuthRepository({FirebaseAuth? auth, FirebaseFirestore? firestore})
+    : _auth = auth ?? FirebaseAuth.instance,
+      _firestore = firestore ?? FirebaseFirestore.instance;
 
   @override
   AppUser? get currentUser {
@@ -110,7 +108,7 @@ class FirebaseAuthRepository implements AuthRepository {
         return AppUser.fromMap(doc.data()!, uid: user.uid);
       }
     } catch (e) {
-      debugPrint('Failed to load user profile from Firestore: $e');
+      debugPrint('Failed to load user profile: $e');
     }
     return fallback;
   }
@@ -122,10 +120,10 @@ class FirebaseAuthRepository implements AuthRepository {
         'displayName': user.displayName,
       }, SetOptions(merge: true));
     } catch (e) {
-      debugPrint('Failed to sync user document to Firestore: $e');
+      debugPrint('Failed to sync user document: $e');
       if (required) {
         throw const AuthException(
-          'Account created, but profile sync failed. Please sign in again.',
+          'Account created, but profile sign in failed. Please sign in again.',
         );
       }
     }
@@ -137,15 +135,16 @@ class FirebaseAuthRepository implements AuthRepository {
     return AppUser(
       uid: user.uid,
       email: email,
-      displayName:
-          name.isNotEmpty ? name : AppUser.fallbackNameFromEmail(email),
+      displayName: name.isNotEmpty
+          ? name
+          : AppUser.fallbackNameFromEmail(email),
     );
   }
 
   String _mapAuthError(FirebaseAuthException e) {
     final raw = e.message?.trim() ?? '';
     if (raw.contains('CONFIGURATION_NOT_FOUND')) {
-      return 'Email/Password sign-in is not enabled in Firebase Console.';
+      return 'Email/Password sign-in is not enabled';
     }
 
     switch (e.code) {
@@ -163,7 +162,7 @@ class FirebaseAuthRepository implements AuthRepository {
       case 'weak-password':
         return 'Password is too weak. Use at least 6 characters.';
       case 'operation-not-allowed':
-        return 'Email/password sign-in is not enabled in Firebase.';
+        return 'Email/password sign-in is not enabled.';
       case 'too-many-requests':
         return 'Too many attempts. Please try again later.';
       case 'network-request-failed':
@@ -173,7 +172,7 @@ class FirebaseAuthRepository implements AuthRepository {
       case 'internal-error':
       case 'unknown':
         if (raw.isEmpty || raw.toLowerCase() == 'error') {
-          return 'Auth error (${e.code}). Check that Email/Password is enabled in Firebase Console and device has internet.';
+          return 'Auth error (${e.code}). Check that Email/Password is enabled';
         }
         return '$raw (${e.code})';
       default:

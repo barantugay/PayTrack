@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 abstract class NotificationService {
+  //bunu bildirim göndermek için kullanırsın
   Future<void> showPaymentReminder({
     required int id,
     required String title,
@@ -17,7 +18,7 @@ class FlutterLocalNotificationService implements NotificationService {
   bool _initialized = false;
 
   FlutterLocalNotificationService({FlutterLocalNotificationsPlugin? plugin})
-      : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   Future<void> _ensureInitialized() async {
     if (_initialized) return;
@@ -27,7 +28,8 @@ class FlutterLocalNotificationService implements NotificationService {
     await _plugin.initialize(settings: settings);
     await _plugin
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
+          AndroidFlutterLocalNotificationsPlugin
+        >()
         ?.requestNotificationsPermission();
     _initialized = true;
   }

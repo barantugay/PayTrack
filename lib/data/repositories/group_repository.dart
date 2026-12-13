@@ -41,7 +41,7 @@ abstract class GroupRepository {
   Future<Map<String, String>> getMemberNames(List<String> memberIds);
 }
 
-/// Kisi 1'in Drift tablolari hazir olana kadar bellekte calisan sahte veri.
+//sahte veriler
 class FakeGroupRepository implements GroupRepository {
   static const seedPeriod = '2026-11';
 
@@ -53,14 +53,14 @@ class FakeGroupRepository implements GroupRepository {
   final _changes = StreamController<void>.broadcast();
 
   final Map<String, String> _uidByEmail = {
-    'ayse@mail.com': 'u-ayse',
-    'mert@mail.com': 'u-mert',
-    'can@mail.com': 'u-can',
+    'baran@mail.com': 'u-baran',
+    'gamze@mail.com': 'u-gamze',
+    'emre@mail.com': 'u-emre',
   };
   final Map<String, String> _nameByUid = {
-    'u-ayse': 'Ayse',
-    'u-mert': 'Mert',
-    'u-can': 'Can',
+    'u-baran': 'Baran',
+    'u-gamze': 'Gamze',
+    'u-emre': 'Emre',
   };
 
   final List<Group> _groups = [];
@@ -178,7 +178,9 @@ class FakeGroupRepository implements GroupRepository {
 
   @override
   Future<void> markAsPaid(String paymentId) async {
-    final index = _payments.indexWhere((p) => p.id == paymentId && !p.isDeleted);
+    final index = _payments.indexWhere(
+      (p) => p.id == paymentId && !p.isDeleted,
+    );
     if (index == -1) {
       throw const GroupException('Payment record not found.');
     }
@@ -232,9 +234,7 @@ class FakeGroupRepository implements GroupRepository {
 
   List<Group> _visibleGroups() {
     return List.unmodifiable(
-      _groups.where(
-        (g) => !g.isDeleted && g.memberIds.contains(currentUserId),
-      ),
+      _groups.where((g) => !g.isDeleted && g.memberIds.contains(currentUserId)),
     );
   }
 
@@ -259,7 +259,11 @@ class FakeGroupRepository implements GroupRepository {
       );
     }
 
-    void payments(String groupId, double share, Map<String, PayStatus> byMember) {
+    void payments(
+      String groupId,
+      double share,
+      Map<String, PayStatus> byMember,
+    ) {
       byMember.forEach((memberId, status) {
         _payments.add(
           PaymentRecord(
@@ -278,24 +282,24 @@ class FakeGroupRepository implements GroupRepository {
     }
 
     _groups.addAll([
-      group('g-flatmates', 'Flat mates', ['u-ayse', 'u-mert', 'u-can']),
-      group('g-family', 'Family', ['u-ayse']),
-      group('g-study', 'Study Group', ['u-mert', 'u-can']),
+      group('g-flatmates', 'Flat mates', ['u-baran', 'u-gamze', 'u-emre']),
+      group('g-family', 'Family', ['u-baran']),
+      group('g-study', 'Study Group', ['u-gamze', 'u-emre']),
     ]);
 
     payments('g-flatmates', 49.99, {
-      'u-ayse': PayStatus.paid,
-      'u-mert': PayStatus.pending,
-      'u-can': PayStatus.pending,
+      'u-baran': PayStatus.paid,
+      'u-gamze': PayStatus.pending,
+      'u-emre': PayStatus.pending,
       currentUserId: PayStatus.paid,
     });
     payments('g-family', 47.50, {
-      'u-ayse': PayStatus.paid,
+      'u-baran': PayStatus.paid,
       currentUserId: PayStatus.pending,
     });
     payments('g-study', 50.00, {
-      'u-mert': PayStatus.pending,
-      'u-can': PayStatus.pending,
+      'u-gamze': PayStatus.pending,
+      'u-emre': PayStatus.pending,
       currentUserId: PayStatus.paid,
     });
   }

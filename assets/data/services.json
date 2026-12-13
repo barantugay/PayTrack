@@ -40,8 +40,8 @@
                 "billingCycle": "Monthly"
         },
         {
-                "id": "icloud",
-                "name": "iCloud+ (200GB)",
+                "id": "googleone",
+                "name": "Google One (200GB)",
                 "category": "Cloud",
                 "defaultPrice": 79.99,
                 "currency": "TRY",

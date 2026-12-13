@@ -98,7 +98,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     if (!mounted) return;
     if (!ok) {
-      final err = ref.read(authViewModelProvider).error?.toString() ??
+      final err =
+          ref.read(authViewModelProvider).error?.toString() ??
           'Authentication failed.';
       showPayTrackSnackBar(context, err, isError: true);
     }
@@ -140,7 +141,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Text(
                     _isRegisterMode
                         ? 'Create your account to share subscriptions'
-                        : 'Sign in to manage your subscriptions & groups',
+                        : 'Sign in to manage your subscriptions and groups',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 14,
@@ -180,8 +181,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     },
                                     decoration: InputDecoration(
                                       labelText: 'Full Name',
-                                      prefixIcon:
-                                          const Icon(Icons.person_outline),
+                                      prefixIcon: const Icon(
+                                        Icons.person_outline,
+                                      ),
                                       helperText:
                                           'Shown to members in shared groups',
                                       errorText: _nameError,
@@ -301,10 +303,7 @@ class _ModeToggle extends StatelessWidget {
   final bool isRegisterMode;
   final ValueChanged<bool>? onChanged;
 
-  const _ModeToggle({
-    required this.isRegisterMode,
-    required this.onChanged,
-  });
+  const _ModeToggle({required this.isRegisterMode, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {

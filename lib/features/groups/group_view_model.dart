@@ -14,6 +14,7 @@ import '../../data/repositories/group_repository.dart';
 import '../../data/repositories/share_calculator.dart';
 import '../auth/auth_providers.dart';
 
+// Oturum Durumu
 final currentUserIdProvider = Provider<String>((ref) {
   final uid = ref.watch(authStateProvider.select((auth) => auth.value?.uid));
   return uid ?? 'local-user';
@@ -34,6 +35,7 @@ final paymentPeriodProvider = Provider<String>((ref) {
   return formatYearMonth(DateTime.now());
 });
 
+//Bildirim sağlar bu da
 final notificationServiceProvider = Provider<NotificationService>((ref) {
   return FlutterLocalNotificationService();
 });
@@ -93,19 +95,22 @@ final groupsProvider = StreamProvider<List<Group>>((ref) {
   return ref.watch(groupRepositoryProvider).watchGroups();
 });
 
-final groupProvider =
-    Provider.family<AsyncValue<Group?>, String>((ref, groupId) {
-  return ref.watch(groupsProvider).whenData(
-        (groups) => groups.where((g) => g.id == groupId).firstOrNull,
-      );
+//Grupları listelemek için
+final groupProvider = Provider.family<AsyncValue<Group?>, String>((
+  ref,
+  groupId,
+) {
+  return ref
+      .watch(groupsProvider)
+      .whenData((groups) => groups.where((g) => g.id == groupId).firstOrNull);
 });
 
 final groupPaymentsProvider =
     StreamProvider.family<List<PaymentRecord>, String>((ref, groupId) {
-  final repository = ref.watch(groupRepositoryProvider);
-  final period = ref.watch(paymentPeriodProvider);
-  return repository.watchPayments(groupId, period);
-});
+      final repository = ref.watch(groupRepositoryProvider);
+      final period = ref.watch(paymentPeriodProvider);
+      return repository.watchPayments(groupId, period);
+    });
 
 final myShareProvider = Provider.family<double?, String>((ref, groupId) {
   final myId = ref.watch(currentUserIdProvider);
@@ -116,21 +121,25 @@ final myShareProvider = Provider.family<double?, String>((ref, groupId) {
       .firstOrNull;
 });
 
-final memberNamesProvider =
-    FutureProvider.family<Map<String, String>, String>((ref, groupId) async {
+final memberNamesProvider = FutureProvider.family<Map<String, String>, String>((
+  ref,
+  groupId,
+) async {
   final repository = ref.watch(groupRepositoryProvider);
   final group = ref.watch(groupProvider(groupId)).value;
   if (group == null) return {};
   return repository.getMemberNames(group.memberIds);
 });
 
-// Kisi 1'in SubscriptionRepository'si hazir olana kadar gecici sahte adlar.
-final subscriptionNameProvider =
-    Provider.family<String, String>((ref, subscriptionId) {
+// Gecici sahte adlar.
+final subscriptionNameProvider = Provider.family<String, String>((
+  ref,
+  subscriptionId,
+) {
   const names = {
-    'sub-g-flatmates': 'Netflix Premium',
-    'sub-g-family': 'Spotify Family',
-    'sub-g-study': 'Notion Team',
+    'sub-g-flatmates': 'Netflix',
+    'sub-g-family': 'Spotify',
+    'sub-g-study': 'Lahmacun',
   };
   return names[subscriptionId] ?? 'Shared subscription';
 });
@@ -142,8 +151,9 @@ class GroupViewModel extends AsyncNotifier<void> {
   Future<Group?> createGroup(String name, List<String> memberEmails) async {
     state = const AsyncLoading();
     try {
-      final group =
-          await ref.read(groupRepositoryProvider).create(name, memberEmails);
+      final group = await ref
+          .read(groupRepositoryProvider)
+          .create(name, memberEmails);
       state = const AsyncData(null);
       return group;
     } on GroupException catch (e, st) {
@@ -169,6 +179,8 @@ class GroupViewModel extends AsyncNotifier<void> {
     );
   }
 
+  //Gruplara pay etmek için bu fonksiyonu kullanırsın
+  //diğer fonksiyon (share_calculator.dart) dosyası içinde
   Future<List<PaymentRecord>> generatePaymentRecords(
     Subscription subscription,
     Group group,
@@ -209,8 +221,9 @@ class GroupViewModel extends AsyncNotifier<void> {
 
   Future<String?> checkMemberEmail(String email) async {
     try {
-      final uid =
-          await ref.read(groupRepositoryProvider).findUserIdByEmail(email);
+      final uid = await ref
+          .read(groupRepositoryProvider)
+          .findUserIdByEmail(email);
       return uid != null ? null : 'User not found.';
     } on GroupException catch (e) {
       return e.message;
@@ -226,5 +239,6 @@ class GroupViewModel extends AsyncNotifier<void> {
   }
 }
 
-final groupViewModelProvider =
-    AsyncNotifierProvider<GroupViewModel, void>(GroupViewModel.new);
+final groupViewModelProvider = AsyncNotifierProvider<GroupViewModel, void>(
+  GroupViewModel.new,
+);

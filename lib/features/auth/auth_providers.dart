@@ -8,10 +8,11 @@ import 'auth_view_model.dart';
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return FirebaseAuthRepository();
 });
-
+//aktif kullanıcı bilgisi
 final authStateProvider = StreamProvider<AppUser?>((ref) {
   return ref.watch(authRepositoryProvider).authStateChanges();
 });
 
-final authViewModelProvider =
-    AsyncNotifierProvider<AuthViewModel, void>(AuthViewModel.new);
+final authViewModelProvider = AsyncNotifierProvider<AuthViewModel, void>(
+  AuthViewModel.new,
+);

@@ -8,8 +8,18 @@ String formatMoney(double value) {
 
 String formatPeriod(String period) {
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Ayg',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   final parts = period.split('-');
   if (parts.length != 2) return period;

@@ -5,7 +5,10 @@ import '../models/group.dart';
 import '../models/payment_record.dart';
 import '../models/pending_change.dart';
 
-bool shouldApplyIncoming(DateTime? existingUpdatedAt, DateTime incomingUpdatedAt) {
+bool shouldApplyIncoming(
+  DateTime? existingUpdatedAt,
+  DateTime incomingUpdatedAt,
+) {
   if (existingUpdatedAt == null) return true;
   return incomingUpdatedAt.isAfter(existingUpdatedAt);
 }
@@ -31,8 +34,7 @@ abstract class SyncLocalStore {
   void dispose();
 }
 
-/// Kisi 1'in Drift tablolari ve pending_changes tablosu hazir olana kadar
-/// arayuz arkasinda bellek ici yerel depo + kuyruk olarak calisir.
+/// arayüz arkasında bellek içinde depo olarak çalışır.
 class InMemorySyncLocalStore implements SyncLocalStore {
   final _changes = StreamController<void>.broadcast();
   final Map<String, Group> _groups = {};
@@ -152,9 +154,7 @@ class InMemorySyncLocalStore implements SyncLocalStore {
 
   List<Group> _visibleGroups(String userId) {
     return List.unmodifiable(
-      _groups.values.where(
-        (g) => !g.isDeleted && g.memberIds.contains(userId),
-      ),
+      _groups.values.where((g) => !g.isDeleted && g.memberIds.contains(userId)),
     );
   }
 

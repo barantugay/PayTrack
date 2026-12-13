@@ -16,21 +16,16 @@ class AuthViewModel extends AsyncNotifier<void> {
     );
   }
 
-  Future<bool> register(
-    String email,
-    String password, {
-    String? displayName,
-  }) {
+  Future<bool> register(String email, String password, {String? displayName}) {
     return _runAction(
-      () => ref.read(authRepositoryProvider).register(
-            email,
-            password,
-            displayName: displayName,
-          ),
+      () => ref
+          .read(authRepositoryProvider)
+          .register(email, password, displayName: displayName),
       fallbackMessage: 'Registration failed. Please try again.',
     );
   }
 
+  //Setting ekranına çıkış butonu ekledikten sonra bu fonksiyonu kullanabilirsiniz
   Future<bool> signOut() {
     return _runAction(
       () => ref.read(authRepositoryProvider).signOut(),
