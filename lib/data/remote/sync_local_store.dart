@@ -4,6 +4,7 @@ import '../models/app_user.dart';
 import '../models/group.dart';
 import '../models/payment_record.dart';
 import '../models/pending_change.dart';
+import '../models/subscription.dart';
 
 bool shouldApplyIncoming(
   DateTime? existingUpdatedAt,
@@ -22,6 +23,12 @@ abstract class SyncLocalStore {
   Future<PaymentRecord?> getPayment(String id);
   Future<bool> upsertPayment(PaymentRecord payment);
 
+  /// Kullanıcının görebildiği abonelikler: kendi oluşturdukları ve üyesi
+  /// olduğu gruplardaki paylaşımlı olanlar. Silinenler (isDeleted) dönmez.
+  Stream<List<Subscription>> watchSubscriptions(String userId);
+  Future<Subscription?> getSubscription(String id);
+  Future<bool> upsertSubscription(Subscription subscription);
+
   Future<void> enqueueChange(PendingChange change);
   Future<List<PendingChange>> getPendingChanges();
   Future<void> removePendingChange(String changeId);
@@ -39,6 +46,7 @@ class InMemorySyncLocalStore implements SyncLocalStore {
   final _changes = StreamController<void>.broadcast();
   final Map<String, Group> _groups = {};
   final Map<String, PaymentRecord> _payments = {};
+  final Map<String, Subscription> _subscriptions = {};
   final Map<String, PendingChange> _pending = {};
   final Map<String, String> _userNames = {};
   final Map<String, String> _uidByEmail = {};
@@ -94,6 +102,32 @@ class InMemorySyncLocalStore implements SyncLocalStore {
       return false;
     }
     _payments[payment.id] = payment;
+    _notify();
+    return true;
+  }
+
+  @override
+  Stream<List<Subscription>> watchSubscriptions(String userId) async* {
+    yield _visibleSubscriptions(userId);
+    await for (final _ in _changes.stream) {
+      yield _visibleSubscriptions(userId);
+    }
+  }
+
+  @override
+  Future<Subscription?> getSubscription(String id) async {
+    final subscription = _subscriptions[id];
+    if (subscription == null || subscription.isDeleted) return null;
+    return subscription;
+  }
+
+  @override
+  Future<bool> upsertSubscription(Subscription subscription) async {
+    final existing = _subscriptions[subscription.id];
+    if (!shouldApplyIncoming(existing?.updatedAt, subscription.updatedAt)) {
+      return false;
+    }
+    _subscriptions[subscription.id] = subscription;
     _notify();
     return true;
   }
@@ -156,6 +190,23 @@ class InMemorySyncLocalStore implements SyncLocalStore {
     return List.unmodifiable(
       _groups.values.where((g) => !g.isDeleted && g.memberIds.contains(userId)),
     );
+  }
+
+  List<Subscription> _visibleSubscriptions(String userId) {
+    final myGroupIds = _groups.values
+        .where((g) => !g.isDeleted && g.memberIds.contains(userId))
+        .map((g) => g.id)
+        .toSet();
+    final items = _subscriptions.values.where(
+      (s) =>
+          !s.isDeleted &&
+          (s.ownerId == userId ||
+              (s.type == SubType.shared &&
+                  s.groupId != null &&
+                  myGroupIds.contains(s.groupId))),
+    ).toList()
+      ..sort((a, b) => a.nextRenewalDate.compareTo(b.nextRenewalDate));
+    return List.unmodifiable(items);
   }
 
   List<PaymentRecord> _paymentsOf(String groupId, String period) {

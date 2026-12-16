@@ -10,6 +10,12 @@ abstract class RemoteSyncGateway {
   Stream<List<Group>> watchUserGroups(String userId);
   Stream<List<PaymentRecord>> watchGroupPayments(String groupId);
 
+  /// Kullanıcının kendi oluşturduğu abonelikler.
+  Stream<List<Subscription>> watchOwnedSubscriptions(String userId);
+
+  /// Bir gruba bağlı paylaşımlı abonelikler (grup üyeleri okuyabilir).
+  Stream<List<Subscription>> watchGroupSubscriptions(String groupId);
+
   Future<void> pushGroup(Group group);
   Future<void> pushPaymentRecord(PaymentRecord payment);
   Future<void> pushSubscription(Subscription subscription);
@@ -55,6 +61,39 @@ class FirestoreSyncGateway implements RemoteSyncGateway {
         .map(
           (snap) => snap.docs
               .map((doc) => PaymentRecord.fromMap({...doc.data(), 'id': doc.id}))
+              .toList(),
+        );
+  }
+
+  @override
+  Stream<List<Subscription>> watchOwnedSubscriptions(String userId) {
+    return _firestore
+        .collection('subscriptions')
+        .where('ownerId', isEqualTo: userId)
+        .snapshots()
+        .map(
+          (snap) => snap.docs
+              .map(
+                (doc) => Subscription.fromMap({...doc.data(), 'id': doc.id}),
+              )
+              .toList(),
+        );
+  }
+
+  // firestore.rules paylaşımlı aboneliği yalnızca type == 'shared' ve grup üyesi
+  // için okumaya izin verir; sorgu bu iki koşulu da sabitlemeli.
+  @override
+  Stream<List<Subscription>> watchGroupSubscriptions(String groupId) {
+    return _firestore
+        .collection('subscriptions')
+        .where('groupId', isEqualTo: groupId)
+        .where('type', isEqualTo: SubType.shared.name)
+        .snapshots()
+        .map(
+          (snap) => snap.docs
+              .map(
+                (doc) => Subscription.fromMap({...doc.data(), 'id': doc.id}),
+              )
               .toList(),
         );
   }

@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/local/database_provider.dart';
 import '../../data/models/group.dart';
 import '../../data/models/payment_record.dart';
 import '../../data/models/subscription.dart';
+import '../../data/remote/drift_sync_local_store.dart';
 import '../../data/remote/remote_sync_gateway.dart';
 import '../../data/remote/reminder_notification_service.dart';
 import '../../data/remote/sync_local_store.dart';
@@ -41,7 +43,8 @@ final notificationServiceProvider = Provider<NotificationService>((ref) {
 });
 
 final syncLocalStoreProvider = Provider<SyncLocalStore>((ref) {
-  final store = InMemorySyncLocalStore();
+  // Kalıcı SQLite (Drift) deposu. Testlerde InMemorySyncLocalStore kullanılabilir.
+  final store = DriftSyncLocalStore(ref.watch(appDatabaseProvider));
   ref.onDispose(store.dispose);
   return store;
 });
