@@ -49,6 +49,9 @@ class SyncService {
   StreamSubscription<List<Group>>? _groupsSub;
   StreamSubscription<List<AppUser>>? _usersSub;
   final Map<String, StreamSubscription<List<PaymentRecord>>> _paymentSubs = {};
+  StreamSubscription<List<Subscription>>? _ownedSubscriptionsSub;
+  final Map<String, StreamSubscription<List<Subscription>>>
+      _groupSubscriptionSubs = {};
 
   bool _isFlushing = false;
   String? _activeUserId;
@@ -84,6 +87,17 @@ class SyncService {
       },
     );
 
+    _ownedSubscriptionsSub = remote.watchOwnedSubscriptions(userId).listen(
+      (subscriptions) async {
+        for (final subscription in subscriptions) {
+          await applyRemoteSubscription(subscription);
+        }
+      },
+      onError: (Object e) {
+        debugPrint('Subscriptions snapshot error: $e');
+      },
+    );
+
     _groupsSub = remote.watchUserGroups(userId).listen(
       (groups) async {
         final activeGroupIds = <String>{};
@@ -95,6 +109,7 @@ class SyncService {
           }
         }
         _syncPaymentListeners(activeGroupIds);
+        _syncGroupSubscriptionListeners(activeGroupIds);
       },
       onError: (Object e) {
         debugPrint('Groups snapshot error: $e');
@@ -133,6 +148,34 @@ class SyncService {
     }
   }
 
+  void _syncGroupSubscriptionListeners(Set<String> groupIds) {
+    final removed = _groupSubscriptionSubs.keys
+        .where((id) => !groupIds.contains(id))
+        .toList();
+    for (final id in removed) {
+      _groupSubscriptionSubs.remove(id)?.cancel();
+    }
+
+    for (final groupId in groupIds) {
+      if (_groupSubscriptionSubs.containsKey(groupId)) continue;
+      _groupSubscriptionSubs[groupId] =
+          remote.watchGroupSubscriptions(groupId).listen(
+        (subscriptions) async {
+          for (final subscription in subscriptions) {
+            await applyRemoteSubscription(subscription);
+          }
+        },
+        onError: (Object e) {
+          debugPrint('Group subscriptions snapshot error ($groupId): $e');
+        },
+      );
+    }
+  }
+
+  Future<bool> applyRemoteSubscription(Subscription remoteSubscription) {
+    return local.upsertSubscription(remoteSubscription);
+  }
+
   Future<bool> applyRemoteGroup(Group remoteGroup) {
     return local.upsertGroup(remoteGroup);
   }
@@ -163,6 +206,25 @@ class SyncService {
       payload: payment.toMap(),
       updatedAt: payment.updatedAt,
       pushRemote: () => remote.pushPaymentRecord(payment),
+    );
+  }
+
+  Future<void> writeSubscription(Subscription subscription) async {
+    await local.upsertSubscription(subscription);
+    await _pushOrQueue(
+      entityType: SyncEntityType.subscription,
+      entityId: subscription.id,
+      operation:
+          subscription.isDeleted ? SyncOperation.delete : SyncOperation.upsert,
+      payload: subscription.toMap(),
+      updatedAt: subscription.updatedAt,
+      pushRemote: () => remote.pushSubscription(subscription),
+    );
+  }
+
+  Future<void> softDeleteSubscription(Subscription subscription) {
+    return writeSubscription(
+      subscription.copyWith(isDeleted: true, updatedAt: DateTime.now()),
     );
   }
 
@@ -283,6 +345,12 @@ class SyncService {
       sub.cancel();
     }
     _paymentSubs.clear();
+    _ownedSubscriptionsSub?.cancel();
+    _ownedSubscriptionsSub = null;
+    for (final sub in _groupSubscriptionSubs.values) {
+      sub.cancel();
+    }
+    _groupSubscriptionSubs.clear();
     _activeUserId = null;
     _usersLoaded = false;
     _knownUserIds = {};
