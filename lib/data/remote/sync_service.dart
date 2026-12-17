@@ -54,6 +54,7 @@ class SyncService {
       _groupSubscriptionSubs = {};
 
   bool _isFlushing = false;
+  bool _paused = false;
   String? _activeUserId;
   bool _usersLoaded = false;
   Set<String> _knownUserIds = {};
@@ -64,7 +65,21 @@ class SyncService {
     required this.network,
   });
 
+  /// Bulut senkronunu duraklatır: dinleyiciler durur, yazmalar kuyruğa girer.
+  void pause() {
+    _paused = true;
+    _stopSyncListeners();
+  }
+
+  /// Duraklatılmış senkronu yeniden başlatır ve bekleyen değişiklikleri gönderir.
+  void resume(String userId) {
+    _paused = false;
+    startForUser(userId);
+    flushPendingChanges();
+  }
+
   void startForUser(String userId) {
+    if (_paused) return;
     if (_activeUserId == userId) return;
     _stopSyncListeners();
     _activeUserId = userId;
@@ -248,7 +263,7 @@ class SyncService {
     required DateTime updatedAt,
     required Future<void> Function() pushRemote,
   }) async {
-    if (await network.isOnline()) {
+    if (!_paused && await network.isOnline()) {
       try {
         await pushRemote();
         return;
@@ -270,7 +285,7 @@ class SyncService {
   }
 
   Future<int> flushPendingChanges() async {
-    if (_isFlushing) return 0;
+    if (_isFlushing || _paused) return 0;
     if (!await network.isOnline()) return 0;
 
     _isFlushing = true;

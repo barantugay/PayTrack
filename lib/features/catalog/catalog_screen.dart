@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
@@ -138,7 +139,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                                   context,
                                   '${item.name} selected',
                                 );
-                                Navigator.of(context).pop(item);
+                                context.pop(item);
                               },
                               child: Row(
                                 children: [
