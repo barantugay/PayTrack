@@ -7,6 +7,9 @@ import '../../features/groups/group_detail_screen.dart';
 import '../../features/groups/groups_list_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/statistics/statistics_screen.dart';
+import '../../features/subscriptions/subscription_detail_screen.dart';
+import '../../features/subscriptions/subscription_form_screen.dart';
+import '../../features/subscriptions/subscriptions_screen.dart';
 
 /// Derine inerken SAĞDAN gelen geçiş (Detay, Katalog vb.)
 CustomTransitionPage<void> _slideFromRight(GoRouterState state, Widget child) {
@@ -50,8 +53,7 @@ final GoRouter appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/subscriptions',
-              builder: (context, state) =>
-                  const _PlaceholderPage(title: 'Subscriptions'),
+              builder: (context, state) => const SubscriptionsScreen(),
             ),
           ],
         ),
@@ -83,9 +85,14 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: '/add-subscription',
+      pageBuilder: (context, state) =>
+          _slideFromBottom(state, const SubscriptionFormScreen()),
+    ),
+    GoRoute(
+      path: '/edit-subscription/:id',
       pageBuilder: (context, state) => _slideFromBottom(
         state,
-        const _PlaceholderPage(title: 'Add Subscription'),
+        SubscriptionFormScreen(subscriptionId: state.pathParameters['id']),
       ),
     ),
     GoRoute(
@@ -104,7 +111,7 @@ final GoRouter appRouter = GoRouter(
       path: '/subscription/:id',
       pageBuilder: (context, state) => _slideFromRight(
         state,
-        _PlaceholderPage(title: 'Subscription #${state.pathParameters['id']}'),
+        SubscriptionDetailScreen(subscriptionId: state.pathParameters['id']!),
       ),
     ),
     GoRoute(
@@ -156,21 +163,6 @@ class _MainShell extends StatelessWidget {
             label: 'Settings',
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PlaceholderPage extends StatelessWidget {
-  final String title;
-  const _PlaceholderPage({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Text(title, style: Theme.of(context).textTheme.headlineSmall),
       ),
     );
   }

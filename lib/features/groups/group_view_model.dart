@@ -15,6 +15,8 @@ import '../../data/remote/synced_group_repository.dart';
 import '../../data/repositories/group_repository.dart';
 import '../../data/repositories/share_calculator.dart';
 import '../auth/auth_providers.dart';
+import '../settings/settings_providers.dart';
+import '../subscriptions/subscription_providers.dart';
 
 // Oturum Durumu
 final currentUserIdProvider = Provider<String>((ref) {
@@ -63,6 +65,7 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     remote: ref.watch(remoteSyncGatewayProvider),
     network: ref.watch(networkStatusProvider),
   );
+  if (!ref.read(cloudSyncEnabledProvider)) service.pause();
   ref.onDispose(service.dispose);
   return service;
 });
@@ -134,17 +137,17 @@ final memberNamesProvider = FutureProvider.family<Map<String, String>, String>((
   return repository.getMemberNames(group.memberIds);
 });
 
-// Gecici sahte adlar.
+// Paylasimli aboneligin adi (yerel veritabanindaki gercek abonelikten).
 final subscriptionNameProvider = Provider.family<String, String>((
   ref,
   subscriptionId,
 ) {
-  const names = {
-    'sub-g-flatmates': 'Netflix',
-    'sub-g-family': 'Spotify',
-    'sub-g-study': 'Lahmacun',
-  };
-  return names[subscriptionId] ?? 'Shared subscription';
+  final subscriptions =
+      ref.watch(subscriptionsProvider).value ?? const <Subscription>[];
+  for (final subscription in subscriptions) {
+    if (subscription.id == subscriptionId) return subscription.name;
+  }
+  return 'Shared subscription';
 });
 
 class GroupViewModel extends AsyncNotifier<void> {
